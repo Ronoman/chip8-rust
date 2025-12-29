@@ -1,4 +1,3 @@
-use rand::*;
 use std::ops::Range;
 
 pub struct Memory {
@@ -33,19 +32,22 @@ impl Memory {
         );
         assert!(range.end < self.size, "Top of dump range out of bounds.");
 
-        let (chunks, remainder) = self.bytes.as_chunks::<8>();
+        let (chunks, remainder) = self.bytes[range].as_chunks::<8>();
 
         for chunk in chunks {
             println!("{:X?}", chunk);
         }
 
-        println!("{:X?}", remainder);
+        if remainder != [] {
+            println!("{:X?}", remainder);
+        }
     }
 }
 
 #[cfg(test)]
 mod memory_tests {
     use super::*;
+    use rand::*;
 
     #[test]
     fn initialize_to_zero() {
