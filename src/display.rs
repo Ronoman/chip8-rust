@@ -15,8 +15,9 @@ impl PixelColor {
 }
 
 pub struct Display {
-    width: u32,
-    height: u32,
+    pub width: u32,
+    pub height: u32,
+
     pixel_scale: u32,
     pixel_color: PixelColor,
 
@@ -38,15 +39,10 @@ impl Display {
         let buffer_size = real_width * real_height;
 
         let buffer: Vec<u32> = vec![pixel_color.off_color; buffer_size];
-        let mut window = Window::new(
-            name,
-            real_width,
-            real_height,
-            WindowOptions::default(),
-        )
-        .unwrap_or_else(|e| {
-            panic!("{}", e);
-        });
+        let mut window = Window::new(name, real_width, real_height, WindowOptions::default())
+            .unwrap_or_else(|e| {
+                panic!("{}", e);
+            });
 
         window.set_target_fps(60);
 
@@ -58,6 +54,10 @@ impl Display {
             buffer: buffer,
             window: window,
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.buffer.fill(self.pixel_color.off_color);
     }
 
     fn row_col_to_indices(&self, row: u32, col: u32) -> Vec<u32> {
@@ -75,6 +75,11 @@ impl Display {
         }
 
         pixel_indices
+    }
+
+    pub fn is_on(&self, row: u32, col: u32) -> bool {
+        let subpixels = self.row_col_to_indices(row, col);
+        self.buffer[subpixels[0] as usize] == self.pixel_color.on_color
     }
 
     pub fn flip_pixel(&mut self, row: u32, col: u32) {
@@ -101,7 +106,11 @@ impl Display {
 
     pub fn update(&mut self) {
         self.window
-            .update_with_buffer(&self.buffer, (self.width * self.pixel_scale) as usize, (self.height * self.pixel_scale) as usize)
+            .update_with_buffer(
+                &self.buffer,
+                (self.width * self.pixel_scale) as usize,
+                (self.height * self.pixel_scale) as usize,
+            )
             .unwrap();
     }
 }
@@ -142,21 +151,12 @@ mod display_tests {
 
         let display = Display::new("Asymmetric display", 5, 3, 1, PixelColor::default());
 
-        assert_eq!(
-            display.row_col_to_indices(1, 1),
-            vec![6]
-        );
+        assert_eq!(display.row_col_to_indices(1, 1), vec![6]);
 
         let display = Display::new("Asymmetric scaled display", 4, 3, 2, PixelColor::default());
 
-        assert_eq!(
-            display.row_col_to_indices(0, 0),
-            vec![0, 1, 8, 9]
-        );
+        assert_eq!(display.row_col_to_indices(0, 0), vec![0, 1, 8, 9]);
 
-        assert_eq!(
-            display.row_col_to_indices(2, 3),
-            vec![38, 39, 46, 47]
-        );
+        assert_eq!(display.row_col_to_indices(2, 3), vec![38, 39, 46, 47]);
     }
 }

@@ -1,30 +1,29 @@
 mod display;
 mod memory;
+mod stack;
+mod timers;
+mod cpu;
 
 use crate::display::*;
-use crate::memory::Memory;
+use crate::memory::*;
+// use crate::stack::Stack;
+// use crate::timers::*;
+use crate::cpu::*;
 
 fn main() {
-    let mut memory = Memory::new(4096);
-    memory.read(0);
-    memory.write(0, 1);
-    memory.write(8, 10);
-    memory.dump(0..64);
+    let mut memory = Memory::new(4096, MemoryOptions::default());
+    memory.load_font("fonts/default.fb");
+    memory.load_program("programs/ibm_logo.ch8");
 
     let rows = 32;
     let cols = 64;
 
     let mut display = Display::new("CHIP8", cols, rows, 8, PixelColor::default());
+    let mut cpu = CPU::new(&mut display, &mut memory);
 
-    for row in 0..rows {
-        for col in 0..cols {
-            if col % 5 == 0  && row % 2 == 0 {
-                display.flip_pixel(row, col);
-            }
+    loop {
+        if !cpu.step() {
+            break;
         }
-    }
-
-    while display.is_active() {
-        display.update();
     }
 }
