@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::{
     fs::File,
-    io::{Read, BufReader},
+    io::{BufReader, Read},
 };
 
 pub struct MemoryOptions {
@@ -12,7 +12,7 @@ pub struct MemoryOptions {
 pub struct Memory {
     bytes: Vec<u8>,
     size: usize,
-    options: MemoryOptions
+    options: MemoryOptions,
 }
 
 impl Default for MemoryOptions {
@@ -40,7 +40,10 @@ impl Memory {
     }
 
     pub fn write_chunk(&mut self, start_address: usize, bytes: &[u8]) {
-        assert!(start_address + bytes.len() < self.size, "Write out of bounds.");
+        assert!(
+            start_address + bytes.len() < self.size,
+            "Write out of bounds."
+        );
 
         self.bytes[start_address..start_address + bytes.len()].copy_from_slice(bytes);
     }
@@ -70,7 +73,8 @@ impl Memory {
     }
 
     fn load_from_file(&mut self, relative_path: &str, start_address: usize) {
-        let file = File::open(relative_path).expect(format!("File not found at '{}'.", relative_path).as_str());
+        let file = File::open(relative_path)
+            .expect(format!("File not found at '{}'.", relative_path).as_str());
         let mut buffer = BufReader::new(file);
 
         let mut byte_buffer = Vec::new();
