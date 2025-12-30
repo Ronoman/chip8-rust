@@ -5,11 +5,11 @@ pub struct PixelColor {
     on_color: u32,
 }
 
-impl PixelColor {
-    pub fn default() -> Self {
+impl Default for PixelColor {
+    fn default() -> Self {
         Self {
-            off_color: 0x00333319,
-            on_color: 0x00e5ffff,
+            off_color: 0x333319,
+            on_color: 0xe5ffff,
         }
     }
 }
