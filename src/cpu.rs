@@ -1,8 +1,8 @@
 use crate::display::*;
 use crate::memory::*;
 use crate::stack::Stack;
+use crate::timers::*;
 use rand::*;
-// use crate::timers::*;
 
 pub struct CPUOptions {
     shift_sets_vx: bool,
@@ -11,15 +11,23 @@ pub struct CPUOptions {
 
 impl Default for CPUOptions {
     fn default() -> Self {
-        Self { shift_sets_vx: false , jump_with_offset_vx: false }
+        Self {
+            shift_sets_vx: false,
+            jump_with_offset_vx: false,
+        }
     }
 }
 
-pub struct CPU<'a> {
+pub struct CPU<'a, F>
+where
+    F: Fn(bool) + Sync + Send + 'static,
+{
     program_counter: u16,
     index_register: u16,
     variable_registers: [u8; 16],
 
+    delay_timer: &'a mut TimerCore<F>,
+    sound_timer: &'a mut TimerCore<F>,
     display: &'a mut Display,
     memory: &'a mut Memory,
     stack: &'a mut Stack<u16>,
@@ -27,8 +35,13 @@ pub struct CPU<'a> {
     options: CPUOptions,
 }
 
-impl<'a> CPU<'a> {
+impl<'a, F> CPU<'a, F>
+where
+    F: Fn(bool) + Sync + Send + 'static,
+{
     pub fn new(
+        delay_timer: &'a mut TimerCore<F>,
+        sound_timer: &'a mut TimerCore<F>,
         display: &'a mut Display,
         memory: &'a mut Memory,
         stack: &'a mut Stack<u16>,
@@ -38,6 +51,8 @@ impl<'a> CPU<'a> {
             program_counter: 0x200,
             index_register: 0x0,
             variable_registers: [0; 16],
+            delay_timer,
+            sound_timer,
             display,
             memory,
             stack,
@@ -183,7 +198,7 @@ impl<'a> CPU<'a> {
                         }
 
                         *vx = (new_value % 255) as u8;
-                    },
+                    }
 
                     // VX - VY with carry on underflow
                     5 => {
@@ -194,7 +209,7 @@ impl<'a> CPU<'a> {
                         }
 
                         *vx = new_value as u8;
-                    },
+                    }
 
                     // Shift right
                     6 => {
@@ -203,7 +218,7 @@ impl<'a> CPU<'a> {
                         }
 
                         vf_value = *vx & 1;
-                        *vx >> 1;
+                        *vx >>= 1;
                     }
 
                     // VY - VX with carry on underflow
@@ -224,9 +239,9 @@ impl<'a> CPU<'a> {
                         }
 
                         vf_value = *vx & (1 << 7);
-                        *vx << 1;
+                        *vx <<= 1;
                     }
-                    _ => panic!("[8XYZ] Unknown logical/arithmetic operation {}.", operation)
+                    _ => panic!("[8XYZ] Unknown logical/arithmetic operation {}.", operation),
                 }
 
                 *vx = value;
@@ -256,15 +271,15 @@ impl<'a> CPU<'a> {
                 }
 
                 self.program_counter = address;
-            },
+            }
 
             // [CXNN] VX & Random
             0xC000..=0xCFFF => {
                 let vx = self.get_vx_from_third_nibble_mut(instruction);
                 let value = (instruction & 0x00FF) as u8;
 
-                *vx = rand::random_range(0..=u8::MAX) & value;
-            },
+                *vx = random_range(0..=u8::MAX) & value;
+            }
 
             // [DXYN] Display/draw
             0xD000..=0xDFFF => {
@@ -309,6 +324,37 @@ impl<'a> CPU<'a> {
 
                 // Clear flag register
                 self.variable_registers[0xF] = vf_value;
+            }
+
+            // [EX9E / EXA1] Skip if key
+            0xE000..=0xEFFF => {}
+
+            // Timers and Add to index
+            // We have to sub-match here because VX is the second most significant nibble, so these four instructions overlap.
+            0xF000..=0xFFFF => {
+                match instruction & 0x00FF {
+                    // [FX07] Set VX to delay timer
+                    0x07 => {
+                        *self.get_vx_from_third_nibble_mut(instruction) = self.delay_timer.get()
+                    }
+
+                    // [FX15] Set delay timer to VX
+                    0x15 => self
+                        .delay_timer
+                        .set(*self.get_vx_from_third_nibble(instruction)),
+
+                    // [FX18] Set sound timer to VX
+                    0x18 => self
+                        .sound_timer
+                        .set(*self.get_vx_from_third_nibble(instruction)),
+
+                    // [FX1E] Add to index
+                    0x1E => {
+                        self.index_register += *self.get_vx_from_third_nibble(instruction) as u16
+                    }
+
+                    _ => panic!("Unknown 0xFXNN instruction {}.", instruction),
+                }
             }
 
             // To be implemented

@@ -4,13 +4,25 @@ mod memory;
 mod stack;
 mod timers;
 
+extern crate beep;
+
+use crate::cpu::*;
 use crate::display::*;
 use crate::memory::*;
 use crate::stack::Stack;
-// use crate::timers::*;
-use crate::cpu::*;
+use crate::timers::*;
+
+use beep::beep;
 
 fn main() {
+    let mut delay_timer = TimerCore::new(|_| {});
+    let mut sound_timer = TimerCore::new(|active| {
+        if active {
+            beep(440).unwrap();
+        } else {
+            beep(0).unwrap();
+        }
+    });
     let mut stack: Stack<u16> = Stack::new(16);
     let mut memory = Memory::new(4096, MemoryOptions::default());
     memory.load_font("fonts/default.fb");
